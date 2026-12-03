@@ -1,0 +1,13 @@
+# Minimal, version-independent ESP-IDF configuration for this project.
+#
+# The full sdkconfig / sdkconfig.<env> files are generated at build time and
+# are intentionally NOT committed (they differ per machine and IDF version).
+# Put only deliberate, non-default settings here. To regenerate after changing
+# options in menuconfig:  idf.py save-defconfig   (or menuconfig -> [D] key)
+
+# 4 MB flash with the project partition table (custom_partitions.csv).
+# PlatformIO also sets these via board_build.* in platformio.ini; they are
+# repeated here so a plain `idf.py build` produces the same image layout.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="custom_partitions.csv"

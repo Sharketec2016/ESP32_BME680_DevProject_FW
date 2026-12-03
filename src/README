@@ -1,30 +1,53 @@
-### Flow of AP webpage sensor data displaying 
+src/ — application entry point
+==============================
 
-1. USER OPENS BROWSER
-2. Browser requests: http://192.168.4.1/
-3. ESP32 calls index_handler()
-4. index_handler() sends STATIC HTML with embedded JavaScript
-   (This HTML has placeholders like `<div id='temp'>--</div>`)
-5. Browser receives and displays the HTML page
-   AT THIS POINT, THE ESP32 IS DONE WITH index_handler() 
-6. Browser's JavaScript STARTS RUNNING (on the user's device, NOT the ESP32!)
+Files
+-----
 
-7. JavaScript says: "Every 300ms, make a NEW HTTP request to /sensor_data"
-   
-8. Browser requests: http://192.168.4.1/sensor_data
-   
-9. ESP32 calls sensor_data_handler()
-   
-10. sensor_data_handler() reads current sensor values from queue/mutex
-    
-11. sensor_data_handler() creates JSON string like:
-    {"temperature": 23.5, "pressure": 1013.2, ...}
-    
-12. ESP32 sends JSON back to browser
-    
-13. JavaScript receives JSON and updates the HTML elements:
-    document.getElementById('temp').innerHTML = "23.5 °C"
-    
-14. User sees updated numbers (WITHOUT page reload!)
-    
-15. Wait 300ms, go back to step 7 and repeat forever
+main.c           app_main(), setup() and the two FreeRTOS worker tasks.
+CMakeLists.txt   ESP-IDF component registration. Globs *.c / *.cpp under src/
+                 and defines BME68X_DO_NOT_USE_FPU so the Bosch driver uses
+                 integer math.
+
+Start-up sequence (setup())
+---------------------------
+
+1. init_nvs()           NVS flash (needed by the Wi-Fi stack)
+2. setup_gpio()         alive LED on GPIO2
+3. initialize_i2c()     I²C master bus and BME680 device handle
+4. initializeBME680()   create sensor_data_mutex, init and configure the sensor
+5. wifi_init_softap()   start the soft AP
+6. timer_setup()        1 s periodic esp_timer (placeholder)
+7. initWDOG()           task watchdog, 3 s timeout, panic on expiry
+
+app_main() then starts the HTTP server and creates the tasks. app_main
+itself returns, which is normal in ESP-IDF.
+
+Tasks
+-----
+
+| Task                    | Prio   | Stack | Period  | Job                                                 |
+|-------------------------|--------|-------|---------|-----------------------------------------------------|
+| "Alive LED Blink"       | idle+1 | 2048  | 1000 ms | toggle LED, feed WDT                                |
+| "Data Acquisition Task" | idle+1 | 4096  | ~100 ms | take mutex → measureBME680Data() → give, feed WDT   |
+| httpd (ESP-IDF)         | 5      | 4096  | on req  | serve /, /sensor_data, /hello                       |
+
+Both worker tasks register with the task watchdog. If either one stops running
+for 3 s, the chip panics and reboots.
+
+Dashboard request flow
+----------------------
+
+1. The browser loads http://192.168.4.1/ and index_handler() returns a static
+   HTML page with embedded JavaScript. The ESP32's part ends here.
+2. The page's JS runs on the client and calls fetch('/sensor_data') every 1 s.
+3. sensor_data_handler() takes sensor_data_mutex (100 ms timeout), copies
+   sensor.sensor_data to the stack (or zeros if !valid_data), releases the
+   mutex, and builds the JSON:
+       {"temperature": 23.50, "pressure": 101325.00, "humidity": 41.20,
+        "gas": 98213.00, "iaq": 61.40}
+4. The JS updates the DOM in place without reloading the page. It colours the
+   IAQ value green above 75, orange above 50, red otherwise.
+
+If the mutex can't be taken in time, the handler returns HTTP 500 and the page
+keeps showing the previous values.

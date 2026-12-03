@@ -1,37 +1,45 @@
+include/ — project-wide headers and local build secrets
+======================================================
 
-This directory is intended for project header files.
+This folder holds headers that are shared across the whole build rather than
+belonging to a single module. Module headers live next to their sources in
+lib/<Module>/.
 
-A header file is a file containing C declarations and macro definitions
-to be shared between several project source files. You request the use of a
-header file in your project source file (C, C++, etc) located in `src` folder
-by including it, with the C preprocessing directive `#include'.
+Files
+-----
 
-```src/main.c
+secrets.h.example   Committed template for build-time secrets.
+secrets.h           YOUR local copy. Gitignored. Never commit it.
 
-#include "header.h"
+Setting up secrets.h
+--------------------
 
-int main (void)
-{
- ...
-}
-```
+    cp include/secrets.h.example include/secrets.h
 
-Including a header file produces the same results as copying the header file
-into each source file that needs it. Such copying would be time-consuming
-and error-prone. With a header file, the related declarations appear
-in only one place. If they need to be changed, they can be changed in one
-place, and programs that include the header file will automatically use the
-new version when next recompiled. The header file eliminates the labor of
-finding and changing all the copies as well as the risk that a failure to
-find one copy will result in inconsistencies within a program.
+Then edit the values:
 
-In C, the convention is to give header files names that end with `.h'.
+    ESP_WIFI_SSID   SSID broadcast by the ESP32 soft AP (max 32 chars)
+    ESP_WIFI_PASS   WPA2 passphrase, 8-63 chars. Anything shorter makes the
+                    AP start as an OPEN network.
 
-Read more about using header files in official GCC documentation:
+How it is used
+--------------
 
-* Include Syntax
-* Include Operation
-* Once-Only Headers
-* Computed Includes
+platformio.ini passes
 
-https://gcc.gnu.org/onlinedocs/cpp/Header-Files.html
+    build_flags = ... -include include/secrets.h
+
+so the compiler injects secrets.h at the top of every translation unit. Code
+doesn't need to #include it. Because of this, the build fails if the file is
+missing. lib/Esp_Ap_Webserver/esp32_home_ap.c has DEFAULT_SSID / DEFAULT_PASS
+fallbacks behind #ifndef guards, but those only apply if the -include flag is
+removed.
+
+Rules for public repos
+----------------------
+
+- Only *.example templates with placeholder values belong in git.
+- Never log secret values. The AP start-up log prints the SSID, channel and
+  auth mode only.
+- If a real secret is ever committed, rotate it. Deleting it in a later commit
+  does not remove it from git history.

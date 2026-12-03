@@ -1,11 +1,60 @@
+test/ — unit tests (PlatformIO Unity)
+=====================================
 
-This directory is intended for PlatformIO Test Runner and project tests.
+Status: there are no tests yet. This folder is the place for them.
 
-Unit Testing is a software testing method by which individual units of
-source code, sets of one or more MCU program modules together with associated
-control data, usage procedures, and operating procedures, are tested to
-determine whether they are fit for use. Unit testing finds problems early
-in the development cycle.
+Layout
+------
 
-More information about PlatformIO Unit Testing:
-- https://docs.platformio.org/en/latest/advanced/unit-testing/index.html
+PlatformIO's test runner treats each test_* subfolder as a separate test
+program:
+
+    test/
+    ├── test_iaq/
+    │   └── test_main.c
+    └── test_errors/
+        └── test_main.c
+
+Minimal ESP-IDF test (test/test_iaq/test_main.c):
+
+    #include <unity.h>
+
+    float calculate_iaq(float gas_resistance, float humidity);
+
+    void setUp(void) {}
+    void tearDown(void) {}
+
+    static void test_ideal_humidity_and_baseline_gas_is_100(void)
+    {
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, calculate_iaq(806516.0f, 40.0f));
+    }
+
+    void app_main(void)
+    {
+        UNITY_BEGIN();
+        RUN_TEST(test_ideal_humidity_and_baseline_gas_is_100);
+        UNITY_END();
+    }
+
+Running
+-------
+
+    pio test -e upesy_wrover            # build, flash and run on the board
+    pio test -e upesy_wrover -f test_iaq
+
+On-target tests need the board connected. Anything that touches I²C also needs
+the BME680 wired up as described in the root README.
+
+Good first candidates
+---------------------
+
+- calculate_iaq()       pure function in lib/BME680_Sensor/esp_bme680.c:
+                        clamping at 0 and 100, the humidity curve around 40 %.
+                        (It is currently non-static, so tests can link it.)
+- bme68x_check_rslt()   every BME68x error code maps to a log line without
+                        halting.
+- toggle_led()          the state flips on each call.
+- /sensor_data JSON     formatting and units, if the handler is refactored
+                        into a pure "data → JSON string" function.
+
+More: https://docs.platformio.org/en/latest/advanced/unit-testing/index.html
