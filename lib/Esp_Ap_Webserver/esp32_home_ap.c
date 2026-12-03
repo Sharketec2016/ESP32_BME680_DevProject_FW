@@ -323,7 +323,7 @@ static esp_err_t index_handler(httpd_req_t *req)
                     ".then(response => response.json())"
                     ".then(data => {"
                         "document.getElementById('temp').innerHTML = data.temperature.toFixed(2) + ' <small>°C</small>';"
-                        "document.getElementById('pressure').innerHTML = data.pressure.toFixed(2) + ' <small>hPa</small>';"
+                        "document.getElementById('pressure').innerHTML = data.pressure.toFixed(2) + ' <small>Pa</small>';"
                         "document.getElementById('humidity').innerHTML = data.humidity.toFixed(2) + ' <small>%</small>';"
                         "document.getElementById('gas').innerHTML = data.gas.toFixed(0) + ' <small>Ω</small>';"
                         "const iaqEl = document.getElementById('iaq');"
@@ -357,43 +357,36 @@ static esp_err_t index_handler(httpd_req_t *req)
  */
 static esp_err_t sensor_data_handler(httpd_req_t *req)
 {
-    struct bme_sensor_data local_bme_data;
+    struct bme_sensor_data local_bme_data = {0};
     // Try to receive data from the queue
-    if(xSemaphoreTake(sensor_data_mutex, pdMS_TO_TICKS(100)) == pdTRUE)
+    if(xSemaphoreTake(sensor_data_mutex, pdMS_TO_TICKS(100)) != pdTRUE)
     {
-        if (valid_data) {
-            memcpy(&local_bme_data, &sensor.sensor_data, sizeof(struct bme_sensor_data));
-        }
-        else {
-            memset(&local_bme_data, 0, sizeof(struct bme_sensor_data));
-        }
-
-        xSemaphoreGive(sensor_data_mutex);
-        char json_response[256];
-        snprintf(json_response, sizeof(json_response), 
-        "{"
-            "\"temperature\": %.2f,"
-            "\"pressure\": %.2f,"
-            "\"humidity\": %.2f,"
-            "\"gas\": %.2f,"
-            "\"iaq\": %.2f"
-        "}",
-            (float)local_bme_data.bme_results.temperature / 100.0, // Convert to °C
-            (float)local_bme_data.bme_results.pressure,
-            (float)local_bme_data.bme_results.humidity / 1000.0, // Convert to %
-            (float)local_bme_data.bme_results.gas_resistance,
-            (float)local_bme_data.iaq
-        );
-
-        httpd_resp_set_type(req, "application/json");
-        httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
-        httpd_resp_send(req, json_response, strlen(json_response));
-
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Sensor Busy");
     }
-    else
-    {
-        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Sensor data unavailable");
-    }
+    
+    memcpy(&local_bme_data, &sensor.sensor_data, sizeof(struct bme_sensor_data));
+    xSemaphoreGive(sensor_data_mutex);
+
+    char json_response[256];
+    snprintf(json_response, sizeof(json_response), 
+    "{"
+        "\"temperature\": %.2f,"
+        "\"pressure\": %.2f,"
+        "\"humidity\": %.2f,"
+        "\"gas\": %.2f,"
+        "\"iaq\": %.2f"
+    "}",
+        (float)local_bme_data.bme_results.temperature / 100.0, // Convert to °C
+        (float)local_bme_data.bme_results.pressure,
+        (float)local_bme_data.bme_results.humidity / 1000.0, // Convert to %
+        (float)local_bme_data.bme_results.gas_resistance,
+        (float)local_bme_data.iaq
+    );
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+    httpd_resp_send(req, json_response, strlen(json_response));
+
     return ESP_OK;
 }
 

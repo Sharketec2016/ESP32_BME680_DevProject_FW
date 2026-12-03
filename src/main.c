@@ -31,7 +31,6 @@
 #include "esp_gpio_handling.h"
 #include "esp_bme680.h"
 #include "esp_wdog.h"
-#include "esp_timer_handling.h"
 #include "esp_bme_i2c.h"
 #include "esp_bme_errors.h"
 
@@ -74,13 +73,8 @@ void sampleDataTask(void *pvParameters)
     esp_task_wdt_add(NULL);
     while(1)
     {
-        if(xSemaphoreTake(sensor_data_mutex, pdMS_TO_TICKS(100)) == pdTRUE)
-        {
-            measureBME680Data();
-            xSemaphoreGive(sensor_data_mutex);
-            esp_task_wdt_reset();
-        }
-        vTaskDelay(pdMS_TO_TICKS(100));
+        measureBME680Data();
+        esp_task_wdt_reset();
     }
 }
 
@@ -107,9 +101,6 @@ void setup(void)
 
     ESP_LOGI(tag, "Initializing WiFi");
     wifi_init_softap();
-
-    ESP_LOGI(tag, "Setting up PIT");
-    timer_setup();
 
     ESP_LOGI(tag, "Initializing WatchDog");
     initWDOG();

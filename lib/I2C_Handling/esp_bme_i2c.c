@@ -83,7 +83,7 @@ int8_t bme68x_i2c_read(uint8_t reg_addr, uint8_t *reg_data, uint32_t len, void *
             1,
             reg_data,
             len,
-            pdMS_TO_TICKS(I2C_MASTER_TIMEOUT_MS)
+            I2C_MASTER_TIMEOUT_MS
         );
         if(err == ESP_OK)
         {
@@ -123,7 +123,7 @@ int8_t bme68x_i2c_write(uint8_t reg_addr, const uint8_t *reg_data, uint32_t len,
             i2c_dev_handle,
             tx_buf, 
             len+1,
-            pdMS_TO_TICKS(I2C_MASTER_TIMEOUT_MS)
+            I2C_MASTER_TIMEOUT_MS
         );
 
         if(err == ESP_OK)

@@ -78,7 +78,6 @@ float calculate_iaq(float gas_resistance, float humidity);
 
 
 float calculate_iaq(float gas_resistance, float humidity) {
-    // Replace the 50000.0 with your actual baseline
     const float GAS_BASELINE = 806516.0f;
     const float HUM_REFERENCE = 40.0f; // Ideal humidity 40%
 
@@ -215,7 +214,7 @@ static void setupBmeI2C(struct bme68x_dev* setupBme)
  * @brief Query data from the BME sensor. 
  * @details Function handles the data acquisiton differently depending on whether or not we are in forced mode.
  * Data acquistion is started by setting the op mode, if in forced. This is not necessary in rolling sampling mode
- * as we data is continously polled. We then acquire the appropriate delay until we can query the next data point. 
+ * as the data is continously polled. We then acquire the appropriate delay until we can query the next data point. 
  * After the delay we confidently gather data from the sensor and pass into a helper function for calculating 
  * the values in a easy to interpret format. 
  * 
@@ -225,26 +224,33 @@ void measureBME680Data()
 {
     int8_t rslt;
     uint8_t n_fields = 1;
-    valid_data = false;
 #if BME_SAMPLE_MODE == BME68X_FORCED_MODE
     n_fields = 0;
     rslt = bme68x_set_op_mode(BME_SAMPLE_MODE, &sensor.dev);
     bme68x_check_rslt("bme68x_set_op_mode", rslt);
 #endif
 
+    struct bme68x_data data;
+
 
     uint32_t del_period = bme68x_get_meas_dur(BME_SAMPLE_MODE, &sensor.conf, &sensor.dev);
-
     sensor.dev.delay_us( (del_period * DELAY_FACTOR) , sensor.dev.intf_ptr);
-    
-    rslt = bme68x_get_data(BME_SAMPLE_MODE, &sensor.sensor_data.bme_results, &n_fields, &sensor.dev);
+
+    rslt = bme68x_get_data(BME_SAMPLE_MODE, &data, &n_fields, &sensor.dev);
     bme68x_check_rslt("bme68x_get_data", rslt);
 
-    if (rslt == BME68X_OK && n_fields > 0) {
-        valid_data = true;
-        sensor.sensor_data.iaq = calculate_iaq(sensor.sensor_data.bme_results.gas_resistance, sensor.sensor_data.bme_results.humidity / 1000.0);
+    if (rslt != BME68X_OK || n_fields == 0) return;
 
+    float iaq = calculate_iaq(data.gas_resistance, data.humidity / 1000.0f);
+
+
+    if (xSemaphoreTake(sensor_data_mutex, pdMS_TO_TICKS(10)) == pdTRUE)
+    {
+        sensor.sensor_data.bme_results = data;
+        sensor.sensor_data.iaq = iaq;
+        xSemaphoreGive(sensor_data_mutex);
     }
+
 
 #ifdef PRINT_SENSOR_DATA
     if(rslt == BME68X_OK) {
