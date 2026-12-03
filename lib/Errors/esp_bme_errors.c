@@ -13,8 +13,14 @@
  * @version 1.0
  */
 
+
+#include "bme68x.h"
+#include "string.h"
+#include "esp_log.h"
+#include "stdio.h"
 #include "esp_bme_errors.h"
-const char* tag = "BME680 Project";
+
+static const char* tag = "bme_errors";
 
 /**
  * @brief Spin in an infinite loop when an error occurs. 
@@ -62,7 +68,7 @@ void bme68x_check_rslt(const char api_name[], int8_t rslt)
             ESP_LOGE(tag, "API name [%s]  Error [%d] : Self test error\r\n", api_name, rslt);
             break;
         case BME68X_W_NO_NEW_DATA:
-            ESP_LOGI(tag, "API name [%s]  Warning [%d] : No new data found\r\n", api_name, rslt);
+            ESP_LOGW(tag, "API name [%s]  Warning [%d] : No new data found\r\n", api_name, rslt);
             break;
         default:
             ESP_LOGE(tag, "API name [%s]  Error [%d] : Unknown error code\r\n", api_name, rslt);

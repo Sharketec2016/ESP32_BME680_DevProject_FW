@@ -22,7 +22,20 @@
  * @version 1.0
  */
 
+#include "stdint.h"
+#include "string.h"
+#include "driver/i2c_master.h"
+#include "driver/i2c.h"
+#include "bme68x.h"
+#include "esp_bme_errors.h"
 #include "esp_bme_i2c.h"
+
+#define I2C_FREQ_HZ         400000     // 400kHz
+#define I2C_PORT            I2C_NUM_0
+
+#define DEVICE_ADDR         0x76       // example device address
+#define I2C_MASTER_TIMEOUT_MS 100
+#define I2C_COMMS_RETRIES 5
 
 const char* i2c_tag = "BME680 I2C";
 

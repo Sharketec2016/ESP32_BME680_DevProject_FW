@@ -20,14 +20,37 @@
  * @date January 2026
  * @version 1.0
  */
-
+#include <stdint.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/semphr.h"
+#include "esp_bme_errors.h"
+#include "esp_bme_i2c.h"
 #include "esp_bme680.h"
 
+
+
+
+static const char* tag = "esp_bme680.c";
+
 struct bme_sensor sensor;
-
 bool valid_data = false;
-
 SemaphoreHandle_t sensor_data_mutex;
+
+
+//Note: BME_SAMPLE_MODE can only be FORCED or SEQUENTIAL. All other modes are not supported at the moment. 
+#define BME_SAMPLE_MODE BME68X_FORCED_MODE      //Sample mode for BME sensor
+#define BME_TEMP_SR     BME68X_OS_2X            //Oversample rate for Temperature
+#define BME_PRES_SR     BME68X_OS_16X           //Oversample rate for Pressure
+#define BME_HUM_SR      BME68X_OS_1X            //Oversample rate for Humidity
+#define BME_FILTER      BME68X_FILTER_SIZE_15   //IIR filter profile
+#define BME_ODR         BME68X_ODR_NONE         //Standby time
+#define BME_HEATER_EN   BME68X_ENABLE_HEATER   //Enable/Disable Heater
+
+#define DELAY_FACTOR 1        //units of sec
+
+// #define PRINT_SENSOR_DATA 
+// #define BME68X_USE_FPU
 
 #if BME_SAMPLE_MODE == BME68X_SEQUENTIAL_MODE
 /* Heater temperature in degree Celsius */
@@ -198,28 +221,28 @@ static void setupBmeI2C(struct bme68x_dev* setupBme)
  * 
  * @param bme_data 
  */
-void measureBME680Data(struct bme_sensor* sensor)
+void measureBME680Data()
 {
     int8_t rslt;
     uint8_t n_fields = 1;
     valid_data = false;
 #if BME_SAMPLE_MODE == BME68X_FORCED_MODE
     n_fields = 0;
-    rslt = bme68x_set_op_mode(BME_SAMPLE_MODE, &sensor->dev);
+    rslt = bme68x_set_op_mode(BME_SAMPLE_MODE, &sensor.dev);
     bme68x_check_rslt("bme68x_set_op_mode", rslt);
 #endif
 
 
-    uint32_t del_period = bme68x_get_meas_dur(BME_SAMPLE_MODE, &sensor->conf, &sensor->dev);
+    uint32_t del_period = bme68x_get_meas_dur(BME_SAMPLE_MODE, &sensor.conf, &sensor.dev);
 
-    sensor->dev.delay_us( (del_period * DELAY_FACTOR) , sensor->dev.intf_ptr);
+    sensor.dev.delay_us( (del_period * DELAY_FACTOR) , sensor.dev.intf_ptr);
     
-    rslt = bme68x_get_data(BME_SAMPLE_MODE, &sensor->sensor_data.bme_results, &n_fields, &sensor->dev);
+    rslt = bme68x_get_data(BME_SAMPLE_MODE, &sensor.sensor_data.bme_results, &n_fields, &sensor.dev);
     bme68x_check_rslt("bme68x_get_data", rslt);
 
     if (rslt == BME68X_OK && n_fields > 0) {
         valid_data = true;
-        sensor->sensor_data.iaq = calculate_iaq(sensor->sensor_data.bme_results.gas_resistance, sensor->sensor_data.bme_results.humidity / 1000.0);
+        sensor.sensor_data.iaq = calculate_iaq(sensor.sensor_data.bme_results.gas_resistance, sensor.sensor_data.bme_results.humidity / 1000.0);
 
     }
 
@@ -254,7 +277,7 @@ void initializeBME680(void)
 {
     ESP_LOGI(tag, "Creating sensor data mutex");
     sensor_data_mutex = xSemaphoreCreateMutex();
-    if(sensor_data_mutex == NULL)
+    if(!sensor_data_mutex)
     {
         ESP_LOGE(tag, "Failed to create sensor data mutex");
         return;

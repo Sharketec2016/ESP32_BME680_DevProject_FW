@@ -24,10 +24,30 @@
  * @version 1.0
  */
 
+#include <stdio.h>
+#include "esp_http_server.h"
+#include "esp_log.h"
+#include "esp_wifi.h"
+#include "nvs_flash.h"
+#include "sdkconfig.h"
+#include "bme68x.h"
+#include "esp_bme680.h"
 #include "esp32_home_ap.h"
 
 const char* server_tag = "ESP32 Home Server";
 
+
+
+#ifndef ESP_WIFI_SSID
+#define ESP_WIFI_SSID       "DEFAULT_SSID"
+#endif
+
+#ifndef ESP_WIFI_PASS
+#define ESP_WIFI_PASS       "DEFAULT_PASS"
+#endif
+
+#define ESP_WIFI_CHANNEL    1
+#define MAX_STA_CONN        2
 
 
 
@@ -35,7 +55,28 @@ static esp_err_t hello_get_handler(httpd_req_t *req);
 static esp_err_t http_404_error_handler(httpd_req_t *req, httpd_err_code_t err);
 static esp_err_t index_handler(httpd_req_t *req);
 static esp_err_t sensor_data_handler(httpd_req_t *req);
+static esp_err_t nvs_setup(void);
+static httpd_handle_t start_webserver(void);
 
+
+
+
+//====================================
+//=== Public API Functions
+//====================================
+void startup_webserver(void)
+{
+    start_webserver();
+}
+
+void init_nvs(void)
+{
+    nvs_setup();
+}
+
+//====================================
+//=== Private API Functions
+//====================================
 
 /**
  * @brief httpd URI structure for the index page

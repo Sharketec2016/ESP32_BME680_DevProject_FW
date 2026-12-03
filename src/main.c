@@ -23,11 +23,25 @@
  * @version 1.0
  */
 
-#include "project.h"
+#include "sdkconfig.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/semphr.h"
+#include "esp32_home_ap.h"
+#include "esp_gpio_handling.h"
+#include "esp_bme680.h"
+#include "esp_wdog.h"
+#include "esp_timer_handling.h"
+#include "esp_bme_i2c.h"
+#include "esp_bme_errors.h"
+
+#define BLINK_DELAY_MS 1000
+
+
 
 TaskHandle_t aliveTaskHandle;
 TaskHandle_t sampleDataTaskHandle;
-
+static const char *tag = "main.c";
 
 /**
  * @brief Task to toggle an LED to indicate system activity
@@ -43,7 +57,7 @@ void aliveTask(void *pvParameters)
     {
         esp_task_wdt_reset();
         toggle_led(&toggle);
-        vTaskDelay(BLINK_DELAY / portTICK_PERIOD_MS);
+        vTaskDelay(BLINK_DELAY_MS / portTICK_PERIOD_MS);
     }
 }
 
@@ -62,7 +76,7 @@ void sampleDataTask(void *pvParameters)
     {
         if(xSemaphoreTake(sensor_data_mutex, pdMS_TO_TICKS(100)) == pdTRUE)
         {
-            measureBME680Data(&sensor);
+            measureBME680Data();
             xSemaphoreGive(sensor_data_mutex);
             esp_task_wdt_reset();
         }
@@ -80,7 +94,7 @@ void setup(void)
     ESP_LOGI(tag, "Setting up project");
 
     ESP_LOGI(tag, "Setting up NVS");
-    nvs_setup();
+    init_nvs();
 
     ESP_LOGI(tag, "Initializing GPIO");
     setup_gpio();
@@ -94,11 +108,11 @@ void setup(void)
     ESP_LOGI(tag, "Initializing WiFi");
     wifi_init_softap();
 
-    ESP_LOGI(tag, "Initalizing WatchDog");
-    initWDOG();
-
     ESP_LOGI(tag, "Setting up PIT");
     timer_setup();
+
+    ESP_LOGI(tag, "Initializing WatchDog");
+    initWDOG();
 
     ESP_LOGI(tag, "Setup complete");
 }
@@ -112,7 +126,7 @@ void app_main()
 {
     setup();
 
-    start_webserver();
+    startup_webserver();
     xTaskCreate(aliveTask, "Alive LED Blink", 2048, NULL, tskIDLE_PRIORITY+1, &aliveTaskHandle);
     xTaskCreate(sampleDataTask, "Data Acquisition Task", 4096, NULL, tskIDLE_PRIORITY+1, &sampleDataTaskHandle);
     ESP_LOGI(tag, "Application complete");

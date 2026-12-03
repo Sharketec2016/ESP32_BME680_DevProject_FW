@@ -19,7 +19,14 @@
  * @version 1.0
  */
 
+#include "driver/gpio.h"
+#include "esp_bme_errors.h"
 #include "esp_gpio_handling.h"
+
+
+#define LED GPIO_NUM_2
+// #define ALIVE_GPIO_DEBUG
+
 const char* gpio_tag = "GPIO Handling";
 
 gpio_config_t led_config = {
@@ -41,15 +48,11 @@ void toggle_led(uint8_t *toggle)
     ESP_LOGI(gpio_tag, "LED State: %s", toggle == 0 ? "OFF" : "ON");
     #endif
 
-
-    if(gpio_set_level(LED, *toggle) != ESP_OK)
+    if (gpio_set_level(LED, *toggle) != ESP_OK)
     {
         #ifdef ALIVE_GPIO_DEBUG
         ESP_LOGE(gpio_tag, "Failed to set LED GPIO level");
         #endif
     }
-    else
-    {
-        *toggle ^= 1;
-    }
+    *toggle ^= 1;
 }
